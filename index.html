@@ -1,0 +1,205 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聽見 ｜ 實驗收音助手</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#16333b;font:15px/1.65 "Microsoft JhengHei",sans-serif}main{max-width:960px;margin:auto;padding:5vh 22px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{border-bottom:1px solid #d7e2e2;padding-bottom:18px}strong{font-size:19px}small,footer,p{color:#546d74;font-size:14px}h1{font-size:32px;margin:34px 0 0}p{margin:6px 0 24px}section{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;align-items:start}article{background:white;border:1px solid #dde7e6;padding:24px;border-radius:20px;box-shadow:0 6px 24px #1231}
+h2{font-size:18px;margin:0 0 18px}button,select,input{font:inherit;accent-color:#05786b}button,select,input[type=number]{border:1px solid #cbdad9;background:white;border-radius:10px;padding:10px;color:inherit;cursor:pointer}button:hover{filter:brightness(.95)}button:disabled{opacity:.48;cursor:default}select,article>button{width:100%;margin-top:10px}#start{background:#007668;color:white;border:0;font-weight:bold;padding:13px}#panel{background:#102f39;color:white;border-radius:15px;padding:18px;min-width:250px}#panel small,#panel footer{color:#bbd1d4;font-size:13px}#panel b{font-size:20px}#panel .row:first-child{color:#9de7d7}#meter{display:flex;gap:3px;margin:14px 0}i{height:20px;background:#33515a;flex:1;border-radius:3px}#hint{font-size:14px;margin:3px 0 14px}#panel footer{border-top:1px solid #365059;padding-top:10px;font-variant-numeric:tabular-nums}
+label{display:block;margin-top:16px}input[type=range]{width:100%}input[type=number]{width:75px;padding:5px}hr{border:0;border-top:1px solid #e0e8e7;margin:20px 0}#msg{color:#006658;margin:12px 0;overflow-wrap:anywhere}#save{color:#006658}main>footer{margin-top:22px}.pop{background:#102f39}.pop #panel{border-radius:0;padding:12px 16px}.pop #meter{margin:8px 0}.pop #hint{margin-bottom:8px}@media(max-width:760px){section{grid-template-columns:1fr}main{padding:20px 12px}article{padding:16px}}
+</style>
+<main><header><strong>▂▅▇▃　聽見</strong><small>實驗收音助手　 /　 僅在本機處理</small></header>
+<h1>麥克風監測</h1><p>請選擇與 oCam 相同的麥克風。開始時會自動開啟置頂小視窗，切換分頁後仍可查看音量。</p>
+<section><article><div id="dock"><div id="panel">
+<div class="row"><span>●　麥克風輸入</span><small id="level">— dBFS</small></div>
+<div id="meter"></div><b id="state" role="status">等待開始</b>
+<div id="hint">請先允許瀏覽器使用麥克風</div>
+<footer><span id="time">監測　00:00:00</span><span id="rec">備份關閉</span></footer></div></div>
+<div id="msg" role="status"></div>
+<button id="scan">偵測外接麥克風與其他輸入裝置</button>
+<select id="device" aria-label="麥克風"><option value="">系統預設麥克風</option></select>
+<small id="deviceInfo">請先插入外接麥克風，按上方按鈕允許存取，再從清單選擇裝置。</small>
+<div id="floatInfo" role="status"></div>
+<button id="start">開始監測並置頂</button><button id="floatBtn" disabled>↗　開啟置頂小視窗</button>
+<a id="save" hidden>下載備份錄音</a>
+<hr><small>小視窗只顯示瀏覽器收到的音量。請另行確認 oCam 正在錄影，並試錄回放確認有聲音。</small></article>
+<article><h2>研究人員設定</h2>
+<small>開始後，先保持安靜 3 秒，再用自然音量朗讀 6 秒。</small>
+<button id="cal" disabled>自動校正音量</button>
+<label class="row" for="threshold">音量下限 <b id="db"></b></label>
+<input type="range" id="threshold" min="-60" max="-12" value="-35">
+<small id="noise">環境音判定線 −55 dBFS</small>
+<label class="row">持續偏小幾秒後提醒<input id="delay" type="number" min="0.5" max="600" step=".5" value="2"></label>
+<hr>
+<label><input type="checkbox" id="silence"> 安靜過久時顯示文字提醒</label>
+<label class="row">安靜秒數<input id="limit" type="number" min="1" max="86400" value="30" disabled></label>
+<small>思考或閱讀期間建議關閉，安靜時只顯示狀態。</small>
+<hr><label><input type="checkbox" id="backup"> 另存本機錄音備份（WebM）</label>
+<small>開始前選定。停止後請下載，關閉網頁前確認已儲存。</small></article></section>
+<footer>請保留此分頁，實驗結束後按「停止監測」。</footer></main>
+<script>
+const elements=new Map([...document.querySelectorAll('[id]')].map(el=>[el.id,el]))
+const $=id=>elements.get(id), panel=$('panel'), bars=Array.from({length:32},()=>$('meter').appendChild(document.createElement('i')))
+let ctx,stream,source,an,data,pop,timer,begin,quiet,weak,lastSound,lastGood,training,floor=-55,recorder,session=0
+function show(title,hint){
+ if($('state').textContent!==title)$('state').textContent=title
+ $('hint').textContent=hint
+}
+function reset(){quiet=performance.now();weak=lastSound=lastGood=null}
+function settings(){
+ $('db').textContent=$('threshold').value+' dBFS'
+ $('noise').textContent='環境音判定線 '+floor+' dBFS'
+ $('limit').disabled=!$('silence').checked
+ reset()
+}
+for(const id of ['threshold','delay','limit','silence'])$(id).oninput=settings
+settings()
+function paint(db){
+ $('level').textContent=(db<=-90?'—':Math.round(db))+' dBFS'
+ bars.forEach((bar,i)=>bar.style.background=i<(db+70)*32/70?'#65e0bf':'')
+}
+function percentile(a,p){a.sort((x,y)=>x-y);return a[Math.floor(a.length*p)]}
+function calibrate(t,db){
+ const s=(t-training.start)/1000,{room,voice}=training
+ if(s<3){room.push(db);return show('請保持安靜　'+Math.ceil(3-s),'正在測量環境音')}
+ if(s<9){if(s>3.4)voice.push(db);return show('請朗讀　'+Math.ceil(9-s),'今天的天氣很好，我準備開始回答問題。')}
+ const bg=percentile(room,.85), v=percentile(voice,.8)
+ if(room.length<12||voice.length<24||v<Math.max(bg+12,-53)) $('msg').textContent='校正失敗，保留原設定。請靠近麥克風並重新校正。'
+ else{
+ floor=Math.max(-68,Math.round(bg+6))
+ $('threshold').value=Math.max(floor+4,Math.round(v-9))
+ $('msg').textContent='校正完成，可拖曳調整音量下限。'
+ }
+ training=null;$('cal').disabled=false;settings()
+}
+function tick(){
+ const t=performance.now(),track=stream.getAudioTracks()[0]
+ $('time').textContent='監測　'+new Date(t-begin).toISOString().slice(11,19)
+ if(track.readyState==='ended')return stop('麥克風已中斷')
+ if(track.muted||ctx.state!=='running'){
+ paint(-100);reset();show('收音暫停','請回主頁檢查麥克風或重新開始');return
+ }
+ an.getFloatTimeDomainData(data)
+ let sum=0
+ for(const x of data)sum+=x*x
+ const db=10*Math.log10(sum/data.length+1e-10)
+ paint(db)
+ if(training)return calibrate(t,db)
+ if(db>Math.min(floor,+$('threshold').value-4)){lastSound=t;quiet=t;if(db>=+$('threshold').value)lastGood=t}
+ if(lastSound===null||t-lastSound>450){
+ weak=null
+ if($('silence').checked&&t-quiet>=1000*Math.max(1,+$('limit').value))return show('尚未收到聲音','若正在回答，請檢查麥克風')
+ return show('目前安靜','等待聲音輸入')
+ }
+ if(lastGood!==null&&t-lastGood<550){weak=null;return show('音量正常','已收到聲音，請保持目前音量')}
+ weak??=t
+ if(t-weak>=1000*Math.max(.5,+$('delay').value))show('聲音偏小','請大聲一點，或靠近麥克風')
+ else show('收到聲音','正在確認音量')
+}
+function loop(){
+ const w=pop||window
+ const id=w.setInterval(tick,80)
+ timer=()=>w.clearInterval(id)
+}
+$('floatBtn').onclick=()=>pop?pop.close():openPanel()
+async function openPanel(){
+ if(pop)return
+ const current=session
+ try{
+ const w=await documentPictureInPicture.requestWindow({width:340,height:184})
+ if(current!==session){w.close();return}
+ pop=w;w.document.head.append(document.querySelector('style').cloneNode(true))
+ w.document.body.className='pop';w.document.body.append(panel)
+ if(stream){timer?.();loop()}
+ $('floatInfo').textContent='小視窗已置頂，可拖曳標題列調整位置。'
+ $('floatBtn').textContent='收回小視窗'
+ w.onpagehide=()=>{
+  timer?.();pop=null;$('dock').append(panel)
+  if(stream)loop()
+  $('floatInfo').textContent=''
+  $('floatBtn').textContent='↗　開啟置頂小視窗'
+  $('floatBtn').disabled=!stream
+ }
+ }catch{$('floatInfo').textContent='未能置頂。請使用桌面版 Chrome 或 Edge 開啟此網頁，再按「開啟置頂小視窗」。'}
+}
+$('cal').onclick=()=>{training={start:performance.now(),room:[],voice:[]};$('cal').disabled=true;$('msg').textContent='請跟著面板指示進行校正。'}
+async function devices(){
+ const list=await navigator.mediaDevices.enumerateDevices(),sel=$('device'),prev=sel.value
+ sel.length=1
+ for(const d of list)if(d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default')sel.add(new Option(d.label||'麥克風 '+sel.length,d.deviceId))
+ if(prev&&![...sel.options].some(o=>o.value===prev)){
+  sel.add(new Option('原裝置已拔除，請重新選擇',prev))
+  sel.lastElementChild.disabled=true
+  $('deviceInfo').textContent='請重新連接麥克風，或選擇其他輸入裝置。'
+ }
+ sel.value=prev
+}
+navigator.mediaDevices&&devices().catch(()=>{})
+navigator.mediaDevices?.addEventListener('devicechange',()=>devices().catch(()=>{}))
+$('scan').onclick=async()=>{
+ let probe
+ $('scan').disabled=$('start').disabled=true
+ try{
+  probe=await navigator.mediaDevices.getUserMedia({audio:true})
+  await devices()
+  $('deviceInfo').textContent='請從清單選擇與 oCam 相同的裝置，開始監測後再校正音量。'
+ }catch{
+  $('deviceInfo').textContent='無法取得裝置清單，請檢查麥克風連線與網站權限。'
+ }finally{
+  probe?.getTracks().forEach(t=>t.stop())
+  $('scan').disabled=$('start').disabled=false
+ }
+}
+function stop(reason){
+ timer?.();session++;training=null
+ if(recorder&&recorder.state!=='inactive'){ $('start').disabled=true;recorder.stop() }
+ recorder=null
+ stream?.getTracks().forEach(t=>t.stop());stream=null;ctx?.close();ctx=null
+ $('cal').disabled=$('floatBtn').disabled=true
+ $('scan').disabled=$('backup').disabled=$('device').disabled=false
+ $('start').textContent='開始監測並置頂';paint(-100)
+ show(reason,'請回主頁重新開始監測')
+ if(pop&&!reason.includes('中斷'))pop.close()
+ if(pop)$('floatBtn').disabled=false
+}
+$('start').onclick=async()=>{
+ if(stream)return stop('已停止監測')
+ $('scan').disabled=$('device').disabled=$('start').disabled=true;$('msg').textContent=''
+ const n=++session
+ try{
+ show('正在連接麥克風','請在主頁允許麥克風權限')
+ ctx=new AudioContext()
+ // Request the floating window while the start click still grants user activation.
+ await Promise.all([ctx.resume(),openPanel()])
+ const id=$('device').value
+ stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,autoGainControl:false}})
+ const track=stream.getAudioTracks()[0]
+ track.onended=()=>{if(n===session)stop('麥克風已中斷')}
+ source=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=4096
+ data=new Float32Array(an.fftSize);source.connect(an)
+ $('rec').textContent='備份關閉'
+ if($('backup').checked){
+ const r=new MediaRecorder(stream,{mimeType:'audio/webm'}),chunks=[]
+ r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+ r.onerror=()=>{$('rec').textContent='備份異常';$('msg').textContent='備份錄音發生錯誤，請檢查檔案。'}
+ r.onstop=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob(chunks,{type:r.mimeType}))
+ link.download='mic-'+Date.now()+'.webm';link.textContent='下載 '+link.download
+ if(chunks.length)$('save').after(link,document.createElement('br'))
+ $('rec').textContent=chunks.length?'備份待下載':'備份失敗'
+ if(stream)$('rec').textContent='備份中斷'
+ $('start').disabled=false
+ }
+ r.start(1000);recorder=r;$('rec').textContent='備份錄製中'
+ }
+ $('msg').textContent='使用中　'+track.label
+ devices().catch(()=>{})
+ $('backup').disabled=$('device').disabled=true
+ $('start').textContent='停止監測'
+ $('cal').disabled=$('floatBtn').disabled=false
+ begin=performance.now();reset();tick();if(stream)loop()
+ }catch(e){
+ stop('無法開始監測')
+ $('msg').textContent=e.name==='NotAllowedError'?'請允許麥克風權限，再重新開始。':'請檢查輸入裝置、備份設定及瀏覽器權限。'+e.name
+ }finally{$('start').disabled=false}
+}
+window.onbeforeunload=e=>{if(recorder){e.preventDefault();e.returnValue=''}}
+</script></html>
