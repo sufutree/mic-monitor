@@ -4,14 +4,59 @@
 *{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#16333b;font:15px/1.65 "Microsoft JhengHei",sans-serif}main{max-width:960px;margin:auto;padding:5vh 22px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{border-bottom:1px solid #d7e2e2;padding-bottom:18px}strong{font-size:19px}small,footer,p{color:#546d74;font-size:14px}h1{font-size:32px;margin:34px 0 0}p{margin:6px 0 24px}section{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;align-items:start}article{background:white;border:1px solid #dde7e6;padding:24px;border-radius:20px;box-shadow:0 6px 24px #1231}
 h2{font-size:18px;margin:0 0 18px}button,select,input{font:inherit;accent-color:#05786b}button,select,input[type=number]{border:1px solid #cbdad9;background:white;border-radius:10px;padding:10px;color:inherit;cursor:pointer}button:hover{filter:brightness(.95)}button:disabled{opacity:.48;cursor:default}select,article>button{width:100%;margin-top:10px}#start{background:#007668;color:white;border:0;font-weight:bold;padding:13px}#panel{background:#102f39;color:white;border-radius:15px;padding:18px;min-width:250px}#panel small,#panel footer{color:#bbd1d4;font-size:13px}#panel b{font-size:20px}#panel .row:first-child{color:#9de7d7}#meter{display:flex;gap:3px;margin:14px 0}i{height:20px;background:#33515a;flex:1;border-radius:3px}#hint{font-size:14px;margin:3px 0 14px}#panel footer{border-top:1px solid #365059;padding-top:10px;font-variant-numeric:tabular-nums}
 label{display:block;margin-top:16px}input[type=range]{width:100%}input[type=number]{width:75px;padding:5px}hr{border:0;border-top:1px solid #e0e8e7;margin:20px 0}#msg{color:#006658;margin:12px 0;overflow-wrap:anywhere}#save{color:#006658}main>footer{margin-top:22px}.pop{background:#102f39}.pop #panel{border-radius:0;padding:12px 16px}.pop #meter{margin:8px 0}.pop #hint{margin-bottom:8px}@media(max-width:760px){section{grid-template-columns:1fr}main{padding:20px 12px}article{padding:16px}}
+#feedback{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#feedback #hint{margin:0;line-height:1.45}
+#cat{flex:none;width:76px;height:72px}
+#cat .face{display:none}
+[data-mood=idle] .idle,[data-mood=sleep] .sleep,[data-mood=happy] .happy,[data-mood=soft] .soft,[data-mood=alert] .alert{display:inline!important}
+#panel[data-mood=soft] #state{color:#ffda83}
+#panel[data-mood=alert] #state{color:#ffafa5}
+#panel.noCat #cat{display:none}
+#panel.noCat #state{color:white}
+@keyframes listen{50%{transform:translateY(-4px) rotate(-9deg)}}
+@media(prefers-reduced-motion:no-preference){
+[data-mood=soft] #head,[data-mood=alert] #head{transform-origin:42px 61px;animation:listen .65s ease-in-out 3}
+}
+#catOption{margin:12px 0;cursor:pointer}
+#catMode{width:18px;height:18px;vertical-align:middle}
+.pop #panel{padding:9px 14px}
+.pop #panel footer{padding-top:6px}
+@media(max-width:330px){#cat{width:58px}#feedback{gap:6px}#feedback #hint{font-size:13px}}
 </style>
 <main><header><strong>▂▅▇▃　聽見</strong><small>實驗收音助手　 /　 僅在本機處理</small></header>
 <h1>麥克風監測</h1><p>請選擇與 oCam 相同的麥克風。開始時會自動開啟置頂小視窗，切換分頁後仍可查看音量。</p>
 <section><article><div id="dock"><div id="panel">
 <div class="row"><span>●　麥克風輸入</span><small id="level">— dBFS</small></div>
-<div id="meter"></div><b id="state" role="status">等待開始</b>
-<div id="hint">請先允許瀏覽器使用麥克風</div>
+<div id="meter"></div>
+<div id="feedback">
+<svg id="cat" viewBox="0 0 88 82" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+ <ellipse cx="42" cy="74" rx="32" ry="5" fill="#08232b"/>
+ <g id="head">
+ <path fill="#ffb65c" stroke="#ffe1a8" stroke-width="2" d="M10 39Q7 22 12 14Q17 12 30 24Q42 20 54 24Q66 12 71 14Q76 22 74 39C85 66 62 72 42 72S-1 66 10 39Z"/>
+ <path fill="#fc8975" d="M15 33L15 20L25 27ZM69 33L69 20L59 27Z"/>
+ <path stroke="#da773d" stroke-width="4" d="M33 25l2 5m7-6v8m9-7-2 5"/>
+ <path fill="#fff1d7" d="M10 54Q31 56 37 45Q42 39 47 45Q53 56 74 54Q73 71 42 71Q11 71 10 54"/>
+ <path stroke="#ffd7a3" stroke-width="2" d="M15 53L3 50m12 7L3 59m66-6 12-3m-12 7 12 2"/>
+ <path stroke="#ff906d" stroke-width="5" d="M19 50h5m36 0h5"/>
+ <g stroke="#412c31" stroke-width="3">
+ <path class="face idle" d="M27 42v4m30-4v4"/>
+ <path class="face happy" d="M21 46q6-11 12 0m18 0q6-11 12 0"/>
+ <path class="face sleep" d="M21 44q6 6 12 0m18 0q6 6 12 0"/>
+ <g class="face soft alert"><path d="M21 39l7-3m35 3-7-3M27 45v3m30-3v3"/></g>
+ <path stroke-width="2" d="M42 54q-4 7-8 2m8-2q4 7 8 2"/>
+ </g>
+ <path fill="#673d39" d="M38 51q4-2 8 0l-4 4Z"/>
+ </g>
+ <path fill="#fff1d7" stroke="#d88c4c" d="M17 74a9 8 0 0 1 18 0q-9 4-18 0m32 0a9 8 0 0 1 18 0q-9 4-18 0"/>
+ <path class="face happy" fill="#60e5bc" d="M74 7c-9-11-19 2 0 13C93 9 83-4 74 7"/>
+ <path class="face sleep" stroke="#b3deef" stroke-width="2.5" d="M49 10h6l-6 6h6m5-13h9l-9 9h9"/>
+ <g class="face soft"><circle cx="74" cy="15" r="13" fill="#ffda83"/><path stroke="#422630" stroke-width="3" d="M70 12a4 4 0 1 1 6 3l-2 2m0 5v.2"/></g>
+ <g class="face alert"><circle cx="74" cy="15" r="13" fill="#ff9487"/><path stroke="#422630" stroke-width="3" d="M74 8v8m0 5v.2"/></g>
+</svg>
+<div><b id="state" role="status">等待開始</b>
+<div id="hint">請先允許瀏覽器使用麥克風</div></div></div>
 <footer><span id="time">監測　00:00:00</span><span id="rec">備份關閉</span></footer></div></div>
+<label id="catOption" class="row" for="catMode">小貓視覺提醒<input id="catMode" type="checkbox" role="switch" checked></label>
 <div id="msg" role="status"></div>
 <button id="scan">偵測外接麥克風與其他輸入裝置</button>
 <select id="device" aria-label="麥克風"><option value="">系統預設麥克風</option></select>
@@ -38,7 +83,18 @@ label{display:block;margin-top:16px}input[type=range]{width:100%}input[type=numb
 const elements=new Map([...document.querySelectorAll('[id]')].map(el=>[el.id,el]))
 const $=id=>elements.get(id), panel=$('panel'), bars=Array.from({length:32},()=>$('meter').appendChild(document.createElement('i')))
 let ctx,stream,source,an,data,pop,timer,begin,quiet,weak,lastSound,lastGood,training,floor=-55,recorder,session=0
+const moods={'目前安靜':'sleep','音量正常':'happy','聲音偏小':'soft','收音暫停':'alert','麥克風已中斷':'alert','無法開始監測':'alert','尚未收到聲音':'alert'}
+panel.dataset.mood='idle'
+try{$('catMode').checked=localStorage.getItem('catMode')!=='off'}catch{}
+function applyCat(){panel.classList.toggle('noCat',!$('catMode').checked)}
+applyCat()
+$('catMode').onchange=()=>{
+ applyCat()
+ try{localStorage.setItem('catMode',$('catMode').checked?'on':'off')}catch{}
+}
 function show(title,hint){
+ const mood=moods[title]||'idle'
+ if(panel.dataset.mood!==mood)panel.dataset.mood=mood
  if($('state').textContent!==title)$('state').textContent=title
  $('hint').textContent=hint
 }
@@ -103,7 +159,7 @@ async function openPanel(){
  if(pop)return
  const current=session
  try{
- const w=await documentPictureInPicture.requestWindow({width:340,height:184})
+ const w=await documentPictureInPicture.requestWindow({width:356,height:204})
  if(current!==session){w.close();return}
  pop=w;w.document.head.append(document.querySelector('style').cloneNode(true))
  w.document.body.className='pop';w.document.body.append(panel)
